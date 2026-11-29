@@ -42,9 +42,7 @@ const RequestSchema = z.object({
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function getEnv(...keys: string[]): string | undefined {
-  for (const k of keys) {
-    if (process.env[k]) return process.env[k]
-  }
+  for (const k of keys) if (process.env[k]) return process.env[k]
 }
 
 function sendJson(res: VercelResponse, status: number, body: unknown) {
@@ -102,83 +100,89 @@ function buildUser(prompt: string, ctx: { path: string; content: string }[], img
 
 function redact(msg: string, key: string) { return key ? msg.split(key).join('[REDACTED]') : msg }
 
-// ── Provider calls (streaming to avoid timeout) ───────────────────────────
-async function gemini(apiKey: string, model: string, system: string, user: string, history: { role: string; content: string }[]): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`
+// ── Provider calls (non-streaming, plain JSON) ─────────────────────────────
+async function callGemini(
+  apiKey: string, model: string,
+  system: string, user: string,
+  history: { role: string; content: string }[]
+): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
   const contents = [
-    ...history.map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] })),
+    ...history.map(h => ({
+      role: h.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: h.content }],
+    })),
     { role: 'user', parts: [{ text: user }] },
   ]
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents }),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents,
+      generationConfig: { maxOutputTokens: 8192 },
+    }),
   })
-  if (!r.ok) {
-    const t = await r.text().catch(() => r.statusText)
-    throw new Error(`Gemini API error (${r.status}): ${t.slice(0, 400)}`)
+  const body = await r.json() as {
+    candidates?: { content?: { parts?: { text?: string }[] } }[]
+    error?: { message?: string; code?: number }
   }
-  const reader = r.body!.getReader()
-  const dec = new TextDecoder()
-  let full = '', buf = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buf += dec.decode(value, { stream: true })
-    const lines = buf.split('\n'); buf = lines.pop() ?? ''
-    for (const line of lines) {
-      if (!line.startsWith('data: ')) continue
-      const d = line.slice(6).trim(); if (d === '[DONE]') break
-      try { const c = JSON.parse(d) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }; const t = c.candidates?.[0]?.content?.parts?.[0]?.text; if (t) full += t } catch {}
-    }
+  if (!r.ok || body.error) {
+    const msg = body.error?.message ?? r.statusText
+    throw new Error(`Gemini API error (${body.error?.code ?? r.status}): ${msg}`)
   }
-  if (!full) throw new Error('Gemini returned an empty response.')
-  return full
+  const text = body.candidates?.[0]?.content?.parts?.[0]?.text
+  if (!text) throw new Error('Gemini returned an empty response.')
+  return text
 }
 
-async function openai(baseUrl: string, apiKey: string, model: string, system: string, user: string, history: { role: string; content: string }[]): Promise<string> {
+async function callOpenAi(
+  baseUrl: string, apiKey: string, model: string,
+  system: string, user: string,
+  history: { role: string; content: string }[]
+): Promise<string> {
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`
   const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content: user }]
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, messages, stream: true }),
+    body: JSON.stringify({ model, messages }),
   })
-  if (!r.ok) {
-    const t = await r.text().catch(() => r.statusText)
-    throw new Error(`Provider error (${r.status}): ${t.slice(0, 400)}`)
+  const body = await r.json() as {
+    choices?: { message?: { content?: string } }[]
+    error?: { message?: string }
   }
-  const reader = r.body!.getReader()
-  const dec = new TextDecoder()
-  let full = '', buf = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buf += dec.decode(value, { stream: true })
-    const lines = buf.split('\n'); buf = lines.pop() ?? ''
-    for (const line of lines) {
-      if (!line.startsWith('data: ')) continue
-      const d = line.slice(6).trim(); if (d === '[DONE]') break
-      try { const c = JSON.parse(d) as { choices?: { delta?: { content?: string } }[] }; const t = c.choices?.[0]?.delta?.content; if (t) full += t } catch {}
-    }
+  if (!r.ok || body.error) {
+    const msg = body.error?.message ?? r.statusText
+    throw new Error(`Provider error (${r.status}): ${msg}`)
   }
-  if (!full) throw new Error('Provider returned an empty response.')
-  return full
+  const text = body.choices?.[0]?.message?.content
+  if (!text) throw new Error('Provider returned an empty response.')
+  return text
 }
 
 // ── Handler ────────────────────────────────────────────────────────────────
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (!['GET', 'PUT', 'POST'].includes(req.method ?? '')) return sendJson(res, 405, { error: 'Method not allowed.' })
-
-  let userId: string
-  try { userId = await verifySession(req.headers.authorization as string | undefined) }
-  catch (err) { return sendJson(res, 401, { error: err instanceof Error ? err.message : 'Unauthorized.' }) }
-
-  if (req.method === 'GET') {
-    try { const s = await loadUserAiSettings(userId); return sendJson(res, 200, { settings: toPublicAiSettings(s) }) }
-    catch (err) { return settingsError(res, err) }
+  if (!['GET', 'PUT', 'POST'].includes(req.method ?? '')) {
+    return sendJson(res, 405, { error: 'Method not allowed.' })
   }
 
+  let userId: string
+  try {
+    userId = await verifySession(req.headers.authorization as string | undefined)
+  } catch (err) {
+    return sendJson(res, 401, { error: err instanceof Error ? err.message : 'Unauthorized.' })
+  }
+
+  // GET — load settings
+  if (req.method === 'GET') {
+    try {
+      const s = await loadUserAiSettings(userId)
+      return sendJson(res, 200, { settings: toPublicAiSettings(s) })
+    } catch (err) { return settingsError(res, err) }
+  }
+
+  // PUT — save settings
   if (req.method === 'PUT') {
     let settings: z.infer<typeof SettingsSchema>
     try { settings = SettingsSchema.parse(req.body) }
@@ -190,8 +194,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } catch (err) { return settingsError(res, err) }
   }
 
-  // POST — chat
-  if (!checkRateLimit(userId)) return sendJson(res, 429, { error: 'Rate limit exceeded. Wait a minute.' })
+  // POST — AI chat
+  if (!checkRateLimit(userId)) {
+    return sendJson(res, 429, { error: 'Rate limit exceeded. Wait a minute.' })
+  }
 
   let parsed: z.infer<typeof RequestSchema>
   try { parsed = RequestSchema.parse(req.body) }
@@ -206,28 +212,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   catch (err) { return settingsError(res, err) }
 
   const draft = parsed.mode === 'test-connection' ? parsed.settingsDraft : undefined
-  const prov = draft ?? (saved ? { provider: saved.provider, baseUrl: saved.base_url, model: saved.model } : null)
+  const prov = draft ?? (saved
+    ? { provider: saved.provider, baseUrl: saved.base_url, model: saved.model }
+    : null)
   if (!prov) return sendJson(res, 400, { error: 'Save your AI provider settings before using the assistant.' })
 
   let apiKey: string
-  try { apiKey = draft?.apiKey?.trim() ? draft.apiKey : saved ? decryptApiKey(saved.encrypted_api_key) : '' }
-  catch (err) { return settingsError(res, err) }
+  try {
+    apiKey = draft?.apiKey?.trim() ? draft.apiKey : saved ? decryptApiKey(saved.encrypted_api_key) : ''
+  } catch (err) { return settingsError(res, err) }
   if (!apiKey) return sendJson(res, 400, { error: 'Enter an API key to test this connection.' })
 
   const baseUrl = prov.provider === 'openai-compatible' ? prov.baseUrl : 'https://api.openai.com/v1'
 
   try {
     const system = parsed.mode === 'test-connection' ? 'Reply with the single word OK.' : buildSystem()
-    const userMsg = parsed.mode === 'test-connection' ? 'Connection test. Reply OK.' : buildUser(parsed.prompt ?? '', ctxFiles, parsed.imagePaths ?? [])
+    const userMsg = parsed.mode === 'test-connection'
+      ? 'Connection test. Reply OK.'
+      : buildUser(parsed.prompt ?? '', ctxFiles, parsed.imagePaths ?? [])
     const history = parsed.mode === 'test-connection' ? [] : (parsed.history ?? [])
 
     const reply = prov.provider === 'gemini'
-      ? await gemini(apiKey, prov.model, system, userMsg, history)
-      : await openai(baseUrl, apiKey, prov.model, system, userMsg, history)
+      ? await callGemini(apiKey, prov.model, system, userMsg, history)
+      : await callOpenAi(baseUrl, apiKey, prov.model, system, userMsg, history)
 
     return sendJson(res, 200, { reply })
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'AI request failed.'
+    console.error('[ai] provider error:', msg)
     return sendJson(res, 502, { error: redact(msg, apiKey) })
   }
 }
