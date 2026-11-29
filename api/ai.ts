@@ -9,7 +9,8 @@ import {
 } from './aiSettingsCrypto.js'
 import { loadUserAiSettings, saveUserAiSettings } from './aiSettingsStore.js'
 
-export const config = { maxDuration: 60 }
+// Run as Edge Function — 30s limit on Free, no cold start, streams natively
+export const config = { runtime: 'edge' }
 
 const MAX_PROMPT_CHARS = 20000
 const MAX_CONTEXT_BYTES = 102400
@@ -30,9 +31,15 @@ const RequestSchema = z.object({
   mode: z.enum(['chat', 'test-connection']).default('chat'),
   settingsDraft: SettingsSchema.optional(),
   prompt: z.string().max(MAX_PROMPT_CHARS).optional(),
-  contextFiles: z.array(z.object({ path: z.string().min(1).max(240), content: z.string() })).max(10).optional(),
+  contextFiles: z.array(z.object({
+    path: z.string().min(1).max(240),
+    content: z.string(),
+  })).max(10).optional(),
   imagePaths: z.array(z.string().min(1).max(240)).max(1000).optional(),
-  history: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(MAX_PROMPT_CHARS) })).max(20).optional(),
+  history: z.array(z.object({
+    role: z.enum(['user', 'assistant']),
+    content: z.string().max(MAX_PROMPT_CHARS),
+  })).max(20).optional(),
 })
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -43,9 +50,10 @@ function json(body: unknown, status = 200): Response {
   })
 }
 
-function getEnv(keys: string[]): string | undefined {
+function getEnv(...keys: string[]): string | undefined {
   for (const k of keys) {
-    const v = process.env[k]
+    // @ts-ignore — process.env works in both Node and Edge runtimes on Vercel
+    const v = (typeof process !== 'undefined' ? process.env[k] : undefined)
     if (v) return v
   }
   return undefined
@@ -56,15 +64,15 @@ async function verifySession(authHeader: string | null): Promise<string> {
   const token = authHeader.slice(7).trim()
   if (!token) throw new Error('Empty bearer token.')
 
-  const url = getEnv(['SUPABASE_URL', 'VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL'])
-  const key = getEnv(['SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY'])
+  const url = getEnv('SUPABASE_URL', 'VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL')
+  const key = getEnv('SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY')
   if (!url || !key) throw new Error('Server Supabase configuration is missing.')
 
   const res = await fetch(`${url.replace(/\/+$/, '')}/auth/v1/user`, {
     headers: { Authorization: `Bearer ${token}`, apikey: key },
   })
   if (!res.ok) throw new Error('Invalid or expired session.')
-  const user = (await res.json()) as { id?: string }
+  const user = await res.json() as { id?: string }
   if (!user?.id) throw new Error('Invalid user payload.')
   return user.id
 }
@@ -89,7 +97,6 @@ function settingsErrorResponse(err: unknown): Response {
   return json({ error: msg }, 500)
 }
 
-// ── AI provider calls ──────────────────────────────────────────────────────
 function buildSystemPrompt() {
   return [
     'You are Papur AI, a LaTeX editing assistant.',
@@ -100,7 +107,11 @@ function buildSystemPrompt() {
   ].join('\n')
 }
 
-function buildUserMessage(prompt: string, contextFiles: { path: string; content: string }[], imagePaths: string[]) {
+function buildUserMessage(
+  prompt: string,
+  contextFiles: { path: string; content: string }[],
+  imagePaths: string[]
+): string {
   const parts: string[] = []
   if (contextFiles.length > 0) {
     parts.push(`<project_files>\n${contextFiles.map(f => `<file path="${f.path}">\n${f.content}\n</file>`).join('\n')}\n</project_files>`)
@@ -116,45 +127,120 @@ function redact(msg: string, key: string) {
   return key ? msg.split(key).join('[REDACTED]') : msg
 }
 
-async function callGemini(apiKey: string, model: string, system: string, user: string, history: { role: string; content: string }[], signal: AbortSignal): Promise<string> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+// ── Streaming AI calls ─────────────────────────────────────────────────────
+// Both functions stream SSE from the provider and collect the full text,
+// then return it. The key win: the HTTP connection stays alive while
+// the provider streams, so Vercel's proxy doesn't cut it at 10s.
+
+async function callGeminiStreaming(
+  apiKey: string, model: string,
+  system: string, user: string,
+  history: { role: string; content: string }[]
+): Promise<string> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`
+
   const contents = [
-    ...history.map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] })),
+    ...history.map(h => ({
+      role: h.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: h.content }],
+    })),
     { role: 'user', parts: [{ text: user }] },
   ]
+
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents }),
-    signal,
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents,
+    }),
   })
+
   if (!res.ok) {
     const t = await res.text().catch(() => res.statusText)
     throw new Error(`Gemini API error (${res.status}): ${t.slice(0, 400)}`)
   }
-  const data = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text
-  if (!text) throw new Error('Gemini returned an empty response.')
-  return text
+
+  // Collect streamed SSE chunks
+  const reader = res.body!.getReader()
+  const decoder = new TextDecoder()
+  let full = ''
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue
+      const data = line.slice(6).trim()
+      if (data === '[DONE]') break
+      try {
+        const chunk = JSON.parse(data) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[]
+        }
+        const text = chunk.candidates?.[0]?.content?.parts?.[0]?.text
+        if (text) full += text
+      } catch {}
+    }
+  }
+
+  if (!full) throw new Error('Gemini returned an empty response.')
+  return full
 }
 
-async function callOpenAi(baseUrl: string, apiKey: string, model: string, system: string, user: string, history: { role: string; content: string }[], signal: AbortSignal): Promise<string> {
+async function callOpenAiStreaming(
+  baseUrl: string, apiKey: string, model: string,
+  system: string, user: string,
+  history: { role: string; content: string }[]
+): Promise<string> {
   const endpoint = `${baseUrl.replace(/\/+$/, '')}/chat/completions`
-  const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content: user }]
+  const messages = [
+    { role: 'system', content: system },
+    ...history,
+    { role: 'user', content: user },
+  ]
+
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, messages }),
-    signal,
+    body: JSON.stringify({ model, messages, stream: true }),
   })
+
   if (!res.ok) {
     const t = await res.text().catch(() => res.statusText)
     throw new Error(`Provider error (${res.status}): ${t.slice(0, 400)}`)
   }
-  const data = await res.json() as { choices?: { message?: { content?: string } }[] }
-  const text = data.choices?.[0]?.message?.content
-  if (!text) throw new Error('Provider returned an empty response.')
-  return text
+
+  const reader = res.body!.getReader()
+  const decoder = new TextDecoder()
+  let full = ''
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue
+      const data = line.slice(6).trim()
+      if (data === '[DONE]') break
+      try {
+        const chunk = JSON.parse(data) as {
+          choices?: { delta?: { content?: string } }[]
+        }
+        const text = chunk.choices?.[0]?.delta?.content
+        if (text) full += text
+      } catch {}
+    }
+  }
+
+  if (!full) throw new Error('Provider returned an empty response.')
+  return full
 }
 
 // ── Main handler ───────────────────────────────────────────────────────────
@@ -163,7 +249,6 @@ export default async function handler(req: Request): Promise<Response> {
     return json({ error: 'Method not allowed.' }, 405)
   }
 
-  // Auth
   let userId: string
   try {
     userId = await verifySession(req.headers.get('authorization'))
@@ -217,14 +302,12 @@ export default async function handler(req: Request): Promise<Response> {
     return json({ error: err instanceof Error ? err.message : 'Invalid request.' }, 400)
   }
 
-  // Context size check
   const contextFiles = parsed.contextFiles ?? []
   const contextBytes = contextFiles.reduce((s, f) => s + new TextEncoder().encode(f.content).length, 0)
   if (contextBytes > MAX_CONTEXT_BYTES) {
     return json({ error: 'Project context exceeds 100 KB limit.' }, 400)
   }
 
-  // Load saved settings
   let savedSettings: StoredAiSettings | null
   try {
     savedSettings = await loadUserAiSettings(userId)
@@ -233,44 +316,42 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   const draft = parsed.mode === 'test-connection' ? parsed.settingsDraft : undefined
-  const provider = draft ?? (savedSettings ? { provider: savedSettings.provider, baseUrl: savedSettings.base_url, model: savedSettings.model } : null)
+  const provider = draft ?? (savedSettings
+    ? { provider: savedSettings.provider, baseUrl: savedSettings.base_url, model: savedSettings.model }
+    : null)
 
   if (!provider) {
     return json({ error: 'Save your AI provider settings before using the assistant.' }, 400)
   }
 
-  // Resolve API key
   let apiKey: string
   try {
-    apiKey = (draft?.apiKey?.trim()) ? draft.apiKey : savedSettings ? decryptApiKey(savedSettings.encrypted_api_key) : ''
+    apiKey = draft?.apiKey?.trim()
+      ? draft.apiKey
+      : savedSettings ? decryptApiKey(savedSettings.encrypted_api_key) : ''
   } catch (err) {
     return settingsErrorResponse(err)
   }
   if (!apiKey) return json({ error: 'Enter an API key to test this connection.' }, 400)
 
-  // Resolve base URL for openai-compatible
-  const baseUrl = provider.provider === 'openai-compatible' ? provider.baseUrl : 'https://api.openai.com/v1'
-
-  // Call provider
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 55000)
+  const baseUrl = provider.provider === 'openai-compatible'
+    ? provider.baseUrl
+    : 'https://api.openai.com/v1'
 
   try {
     const system = parsed.mode === 'test-connection' ? 'Reply with the single word OK.' : buildSystemPrompt()
-    const userMsg = parsed.mode === 'test-connection' ? 'Connection test. Reply OK.' : buildUserMessage(parsed.prompt ?? '', contextFiles, parsed.imagePaths ?? [])
+    const userMsg = parsed.mode === 'test-connection'
+      ? 'Connection test. Reply OK.'
+      : buildUserMessage(parsed.prompt ?? '', contextFiles, parsed.imagePaths ?? [])
     const history = parsed.mode === 'test-connection' ? [] : (parsed.history ?? [])
 
     const reply = provider.provider === 'gemini'
-      ? await callGemini(apiKey, provider.model, system, userMsg, history, controller.signal)
-      : await callOpenAi(baseUrl, apiKey, provider.model, system, userMsg, history, controller.signal)
+      ? await callGeminiStreaming(apiKey, provider.model, system, userMsg, history)
+      : await callOpenAiStreaming(baseUrl, apiKey, provider.model, system, userMsg, history)
 
     return json({ reply })
   } catch (err) {
-    const msg = err instanceof Error && err.name === 'AbortError'
-      ? 'AI request timed out. Try a shorter prompt or smaller context.'
-      : err instanceof Error ? err.message : 'AI request failed.'
+    const msg = err instanceof Error ? err.message : 'AI request failed.'
     return json({ error: redact(msg, apiKey) }, 502)
-  } finally {
-    clearTimeout(timeout)
   }
 }
