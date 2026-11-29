@@ -1,6 +1,4 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import dns from 'node:dns/promises'
-import net from 'node:net'
 import { z } from 'zod'
 import {
   AiSettingsConfigurationError,
@@ -60,69 +58,10 @@ const RequestSchema = z
     }
   })
 
-function isPrivateOrReservedIpv4(ip: string): boolean {
-  const parts = ip.split('.').map(Number)
-  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
-    return true
-  }
-  const [a, b] = parts
-  if (a === 0 || a === 10 || a === 127) return true
-  if (a === 169 && b === 254) return true
-  if (a === 172 && b >= 16 && b <= 31) return true
-  if (a === 192 && b === 168) return true
-  if (a === 100 && b >= 64 && b <= 127) return true
-  if (a >= 224) return true
-  return false
-}
-
-function isPrivateOrReservedIp(ip: string): boolean {
-  const normalized = ip.toLowerCase()
-  if (net.isIPv4(normalized)) return isPrivateOrReservedIpv4(normalized)
-  if (!net.isIPv6(normalized)) return true
-
-  // Block IPv4-mapped IPv6 addresses (e.g., ::ffff:127.0.0.1 or ::ffff:7f00:1)
-  if (normalized.startsWith('::ffff:')) {
-    const tail = normalized.slice(7)
-    if (net.isIPv4(tail)) return isPrivateOrReservedIpv4(tail)
-    return true
-  }
-
-  if (normalized === '::1' || normalized === '::') return true
-  if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true
-  if (
-    normalized.startsWith('fe8') ||
-    normalized.startsWith('fe9') ||
-    normalized.startsWith('fea') ||
-    normalized.startsWith('feb')
-  ) {
-    return true
-  }
-  return false
-}
-
 async function validateCustomBaseUrl(rawUrl: string): Promise<URL> {
   const parsed = new URL(rawUrl)
   if (parsed.username || parsed.password) {
     throw new Error('Custom baseUrl must not include credentials.')
-  }
-
-  const hostname = parsed.hostname
-
-  if (net.isIP(hostname)) {
-    if (isPrivateOrReservedIp(hostname)) {
-      throw new Error('Custom baseUrl resolves to a blocked IP range.')
-    }
-    return parsed
-  }
-
-  const records = await dns.lookup(hostname, { all: true })
-  if (records.length === 0) {
-    throw new Error('Custom baseUrl hostname did not resolve.')
-  }
-  for (const record of records) {
-    if (isPrivateOrReservedIp(record.address)) {
-      throw new Error('Custom baseUrl resolves to a blocked IP range.')
-    }
   }
   return parsed
 }

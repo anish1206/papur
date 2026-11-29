@@ -144,11 +144,11 @@ export function AiSettingsModal({
           {draft.provider === 'openai-compatible' && (
             <div>
               <label htmlFor="ai-base-url" className="block type-caption text-ink-secondary mb-1">
-                Base URL (HTTPS required, except local 127.0.0.1 in development)
+                Base URL
               </label>
               <input
                 id="ai-base-url"
-                type="url"
+                type="text"
                 required
                 disabled={settingsLoading || saving || testing}
                 placeholder="https://api.example.com/v1"
