@@ -9,8 +9,8 @@ import {
   MissingAiApiKeyError,
   toPublicAiSettings,
   type StoredAiSettings,
-} from './aiSettingsCrypto.ts'
-import { loadUserAiSettings, saveUserAiSettings } from './aiSettingsStore.ts'
+} from './aiSettingsCrypto.js'
+import { loadUserAiSettings, saveUserAiSettings } from './aiSettingsStore.js'
 
 const REQUEST_TIMEOUT_MS = Number(process.env.AI_REQUEST_TIMEOUT_MS || 60000)
 const MAX_PROMPT_CHARS = 20000
@@ -143,8 +143,8 @@ async function verifySupabaseJwt(authHeader: string | undefined): Promise<string
   const token = authHeader.slice(7).trim()
   if (!token) throw new Error('Empty bearer token.')
 
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
-  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY
   if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error('Server Supabase configuration is missing.')
   }
