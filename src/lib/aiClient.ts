@@ -51,8 +51,7 @@ async function requestAiApi(method: 'GET' | 'PUT' | 'POST', body?: unknown): Pro
   const data = (await res.json().catch(() => ({}))) as AiApiResponse
   if (!res.ok) {
     throw new Error(data.error || `AI relay error (${res.status})`)
-  }
-  return data
+  }  return data
 }
 
 export async function loadAiSettings(): Promise<AiSettings> {

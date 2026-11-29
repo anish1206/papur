@@ -3,8 +3,7 @@
     "api/ai.ts": {
       "maxDuration": 60
     }
-  },
-  "headers": [
+  },  "headers": [
     {
       "source": "/swiftlatex/texlive/pdftex.map",
       "headers": [
