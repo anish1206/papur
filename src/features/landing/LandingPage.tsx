@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BentoGrid } from './BentoGrid'
 
 // ─── Chevron icon ─────────────────────────────────────────────────────────────
 function Chevron({ open }: { open: boolean }) {
@@ -49,7 +50,7 @@ function NavItem({ label, items }: { label: string; items: string[] }) {
         <div
           className="absolute top-full left-1/2 -translate-x-1/2 mt-2 py-1.5 rounded-xl border min-w-[140px]"
           style={{
-            background: 'rgba(20,10,16,0.75)',
+            background: 'rgba(12,12,14,0.85)',
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
             borderColor: 'rgba(255,255,255,0.15)',
@@ -92,7 +93,7 @@ function MobileMenu({
     <div
       className="fixed inset-0 z-40 flex flex-col"
       style={{
-        background: 'rgba(10,5,10,0.92)',
+        background: 'rgba(5,5,6,0.96)',
         backdropFilter: 'blur(24px)',
         WebkitBackdropFilter: 'blur(24px)',
       }}
@@ -130,13 +131,161 @@ function MobileMenu({
           onClick={() => { onClose(); onGetStarted() }}
           className="w-full h-12 rounded-full text-white font-semibold text-base"
           style={{
-            background: 'rgba(60,30,40,0.8)',
+            background: 'rgba(30,30,34,0.85)',
             border: '1px solid rgba(255,255,255,0.3)',
             backdropFilter: 'blur(10px)',
           }}
         >
           Get started free
         </button>
+      </div>
+    </div>
+  )
+}
+
+// ─── Showcase Section ─────────────────────────────────────────────────────────
+const SHOWCASE_ROWS: {
+  img: string
+  headline: string
+  sub: string
+  features: string[]
+}[] = [
+  {
+    img: '/artifacts/3.png',
+    headline: 'Organize every paper, chapter, and asset',
+    sub: 'Manage multi-file projects, bibliographies, and figures with a unified workspace tree and continuous local auto-save.',
+    features: ['Multi-file project tree', 'BibTeX citation manager', 'Offline-first storage', 'Asset & figure explorer'],
+  },
+  {
+    img: '/artifacts/2.png',
+    headline: 'Pixel-perfect PDF alongside your source',
+    sub: 'Side-by-side preview updates continuously as you type. Export publication-ready vector PDFs directly to camera-ready format.',
+    features: ['Vector PDF rendering', 'Synchronized split view', 'One-click PDF export', 'Print-ready typography'],
+  },
+  {
+    img: '/artifacts/1.png',
+    headline: 'Compile in seconds, right in your browser',
+    sub: 'WebAssembly TeX compiles your document locally with zero queue. Live diagnostics and SyncTeX keep you in flow.',
+    features: ['Live error diagnostics', 'SyncTeX jump-to-source', 'Instant WebAssembly TeX', 'Multi-file compilation'],
+  },
+  {
+    img: '/artifacts/4.png',
+    headline: 'Bring your own AI key — private by design',
+    sub: 'Connect Claude, OpenAI, or Gemini with client-side AES-GCM encryption. Your keys and research never touch an intermediary server.',
+    features: ['Client-side AES-GCM encryption', 'Claude, OpenAI & Gemini', 'Zero telemetry or logging', 'Direct provider connection'],
+  },
+]
+
+function ShowcaseRow({
+  row,
+  flip,
+}: {
+  row: (typeof SHOWCASE_ROWS)[number]
+  flip: boolean
+}) {
+  return (
+    <div className="relative w-full py-20 lg:py-28 overflow-hidden">
+      <div className="w-full max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16">
+        <div
+          className={`grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center ${
+            flip ? 'lg:[&>*:first-child]:order-2 lg:[&>*:last-child]:order-1' : ''
+          }`}
+        >
+          {/* Text column (5 cols) */}
+          <div className="lg:col-span-5 flex flex-col gap-6 z-10">
+            <h3 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-white tracking-tight leading-[1.12]">
+              {row.headline}
+            </h3>
+
+            <p className="text-base sm:text-lg text-white/60 leading-relaxed font-normal">
+              {row.sub}
+            </p>
+
+            <div className="flex flex-col gap-3 pt-2">
+              <span className="text-xs font-semibold uppercase tracking-widest text-white/40">
+                Features
+              </span>
+              <ul className="flex flex-col gap-2">
+                {row.features.map((feature) => (
+                  <li
+                    key={feature}
+                    className="text-sm sm:text-base text-white/80 font-medium flex items-center gap-2.5"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/40 shrink-0" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Image column (7 cols) */}
+          <div className="lg:col-span-7 relative flex items-center">
+            {/* Enlarged image container bleeding 15-20% off screen */}
+            <div
+              className={`relative w-full ${
+                flip
+                  ? 'lg:w-[130%] lg:-ml-[30%] lg:justify-self-start'
+                  : 'lg:w-[130%] lg:-mr-[30%] lg:justify-self-end'
+              }`}
+            >
+              {/* Rounded card with prominent thick border, top glow, and bottom border fade/dissolve */}
+              <div
+                style={{
+                  borderRadius: '28px',
+                  border: '2.5px solid rgba(255, 255, 255, 0.42)',
+                  boxShadow:
+                    '0 -4px 24px -2px rgba(255, 255, 255, 0.22), inset 0 1.5px 0 rgba(255, 255, 255, 0.6), 0 24px 60px rgba(0, 0, 0, 0.9)',
+                  overflow: 'hidden',
+                  position: 'relative',
+                  backgroundColor: '#0a0a0c',
+                  maskImage:
+                    'linear-gradient(to bottom, #000 0%, #000 60%, rgba(0,0,0,0.7) 78%, rgba(0,0,0,0.15) 92%, transparent 100%)',
+                  WebkitMaskImage:
+                    'linear-gradient(to bottom, #000 0%, #000 60%, rgba(0,0,0,0.7) 78%, rgba(0,0,0,0.15) 92%, transparent 100%)',
+                }}
+              >
+                <img
+                  src={row.img}
+                  alt={row.headline}
+                  loading="lazy"
+                  className="w-full h-auto block select-none"
+                />
+
+                {/* Inner bottom gradient: fades image content to black */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    height: '38%',
+                    background:
+                      'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.6) 40%, #000000 85%, #000000 100%)',
+                    pointerEvents: 'none',
+                  }}
+                />
+              </div>
+
+              {/* Outer bottom blur/merge gradient: guarantees bottom edge seamlessly bleeds into pure black background */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  bottom: -4,
+                  left: 0,
+                  right: 0,
+                  height: '22%',
+                  background:
+                    'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.8) 50%, #000000 85%, #000000 100%)',
+                  pointerEvents: 'none',
+                  zIndex: 5,
+                }}
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -165,6 +314,8 @@ export function LandingPage() {
 
         .landing-root {
           font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+          background-color: #000000;
+          color: #ffffff;
         }
 
         /* Ken Burns on the background */
@@ -241,7 +392,7 @@ export function LandingPage() {
           height: 40px;
           padding: 0 20px;
           border-radius: 999px;
-          background: rgba(30,20,24,0.65);
+          background: rgba(22,22,24,0.75);
           border: 1px solid rgba(255,255,255,0.22);
           color: #fff;
           font-weight: 600;
@@ -252,7 +403,7 @@ export function LandingPage() {
           cursor: pointer;
           white-space: nowrap;
         }
-        .btn-pill-nav:hover  { background: rgba(60,40,48,0.8); border-color: rgba(255,255,255,0.4); }
+        .btn-pill-nav:hover  { background: rgba(40,40,44,0.85); border-color: rgba(255,255,255,0.4); }
         .btn-pill-nav:active { transform: scale(0.98); }
         .btn-pill-nav:focus-visible {
           outline: 2px solid #fff;
@@ -261,13 +412,13 @@ export function LandingPage() {
         }
       `}</style>
 
-      <div className="landing-root">
+      <div className="landing-root bg-black">
         {/* Mobile menu overlay */}
         <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} onGetStarted={goToApp} />
 
         {/* ── Hero ─────────────────────────────────────────────────────── */}
         <section
-          className="relative min-h-screen overflow-hidden"
+          className="relative min-h-screen overflow-hidden bg-black"
           style={{ isolation: 'isolate' }}
         >
           {/* Background image with Ken Burns */}
@@ -284,25 +435,36 @@ export function LandingPage() {
             aria-hidden="true"
           />
 
-          {/* Top fade overlay */}
+          {/* Top fade overlay to neutral black */}
           <div
             className="absolute inset-x-0 top-0 pointer-events-none"
             style={{
-              height: '22%',
-              background: 'linear-gradient(to bottom, rgba(10,6,12,0.55), transparent)',
+              height: '25%',
+              background: 'linear-gradient(to bottom, rgba(0,0,0,0.8), transparent)',
               zIndex: -1,
             }}
             aria-hidden="true"
           />
 
-          {/* Vignette overlay */}
+          {/* Vignette overlay — pure neutral black */}
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
               background: `
-                radial-gradient(ellipse at 50% 55%, transparent 40%, rgba(15,5,10,0.45) 100%),
-                linear-gradient(to bottom, rgba(0,0,0,0.10), rgba(0,0,0,0.25))
+                radial-gradient(ellipse at 50% 55%, transparent 40%, rgba(0,0,0,0.7) 100%),
+                linear-gradient(to bottom, rgba(0,0,0,0.15), rgba(0,0,0,0.4))
               `,
+              zIndex: -1,
+            }}
+            aria-hidden="true"
+          />
+
+          {/* Bottom fade overlay to seamless pure black */}
+          <div
+            className="absolute inset-x-0 bottom-0 pointer-events-none"
+            style={{
+              height: '32%',
+              background: 'linear-gradient(to bottom, transparent, #000000)',
               zIndex: -1,
             }}
             aria-hidden="true"
@@ -312,7 +474,7 @@ export function LandingPage() {
           <header
             className="anim-nav fixed top-0 left-0 right-0 z-30 transition-all duration-300"
             style={scrolled ? {
-              background: 'rgba(20,12,16,0.55)',
+              background: 'rgba(8,8,10,0.75)',
               backdropFilter: 'blur(14px)',
               WebkitBackdropFilter: 'blur(14px)',
               borderBottom: '1px solid rgba(255,255,255,0.08)',
@@ -456,107 +618,49 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ── Below-fold teaser ─────────────────────────────────────── */}
+        {/* ── Below-fold Bento Grid ─────────────────────────────────── */}
         <section
-          className="relative py-24 px-5 flex flex-col items-center text-center gap-10"
+          className="relative py-24 px-5 flex flex-col items-center text-center gap-12"
           style={{
-            background: 'linear-gradient(to bottom, #0a060c, #111318)',
+            background: '#000000',
           }}
         >
-          <h2
-            className="text-white font-bold"
-            style={{
-              fontSize: 'clamp(1.75rem, 3.5vw, 2.75rem)',
-              letterSpacing: '-0.02em',
-              lineHeight: 1.1,
-              maxWidth: '640px',
-              textWrap: 'balance',
-            } as React.CSSProperties}
-          >
-            Everything you need to write academic papers
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full max-w-5xl">
-            {[
-              {
-                icon: (
-                  <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14 2 14 8 20 8" />
-                    <line x1="16" y1="13" x2="8" y2="13" />
-                    <line x1="16" y1="17" x2="8" y2="17" />
-                    <polyline points="10 9 9 9 8 9" />
-                  </svg>
-                ),
-                title: 'Full LaTeX editor',
-                desc: 'Syntax highlighting, bracket matching, and auto-save built into the browser.',
-              },
-              {
-                icon: (
-                  <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2" />
-                    <path d="M3 9h18M9 21V9" />
-                  </svg>
-                ),
-                title: 'Live PDF preview',
-                desc: 'WebAssembly-powered TeX compilation. See your PDF seconds after you type.',
-              },
-              {
-                icon: (
-                  <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
-                  </svg>
-                ),
-                title: 'AI-assisted editing',
-                desc: 'Ask the AI to fix errors, write equations, restructure sections, or explain output.',
-              },
-              {
-                icon: (
-                  <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-                    <polyline points="16 6 12 2 8 6" />
-                    <line x1="12" y1="2" x2="12" y2="15" />
-                  </svg>
-                ),
-                title: 'One-click export',
-                desc: 'Download your compiled PDF instantly. No server round-trip, no waiting.',
-              },
-              {
-                icon: (
-                  <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  </svg>
-                ),
-                title: 'Secure & private',
-                desc: 'All files stored encrypted. AI keys are never logged. Projects are yours alone.',
-              },
-              {
-                icon: (
-                  <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
-                ),
-                title: 'No install, ever',
-                desc: 'Open a browser, sign in, and start writing. Works on any device.',
-              },
-            ].map(({ icon, title, desc }) => (
-              <div
-                key={title}
-                className="flex flex-col gap-3 p-6 rounded-2xl text-left"
-                style={{
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                }}
-              >
-                <span style={{ color: 'rgba(255,255,255,0.6)' }}>{icon}</span>
-                <h3 className="text-white font-semibold text-base">{title}</h3>
-                <p className="text-sm leading-relaxed" style={{ color: 'rgba(255,255,255,0.5)' }}>{desc}</p>
-              </div>
-            ))}
+          <div className="flex flex-col items-center gap-3">
+            <h2
+              className="text-white font-bold"
+              style={{
+                fontSize: 'clamp(1.75rem, 3.5vw, 2.75rem)',
+                letterSpacing: '-0.02em',
+                lineHeight: 1.1,
+                maxWidth: '640px',
+                textWrap: 'balance',
+              } as React.CSSProperties}
+            >
+              Everything you need to write academic papers
+            </h2>
+            <p
+              className="text-sm md:text-base text-white/50 max-w-[540px]"
+              style={{ textWrap: 'balance' } as React.CSSProperties}
+            >
+              Zero setup, instant WebAssembly TeX compilation, and private AI assistance engineered for academic rigor.
+            </p>
           </div>
 
+          <BentoGrid />
+        </section>
+
+        {/* ── Showcase Section ──────────────────────────────────────────── */}
+        <section style={{ background: '#000000', overflowX: 'clip' }}>
+          {SHOWCASE_ROWS.map((row, i) => (
+            <ShowcaseRow key={row.img} row={row} flip={i % 2 === 1} />
+          ))}
+        </section>
+
+        {/* ── CTA Section ───────────────────────────────────────────────── */}
+        <section
+          className="relative py-24 px-5 flex flex-col items-center text-center gap-12"
+          style={{ background: '#000000', borderTop: '1px solid rgba(255,255,255,0.07)' }}
+        >
           {/* Final CTA */}
           <div className="flex flex-col items-center gap-4 mt-6">
             <button
@@ -585,7 +689,7 @@ export function LandingPage() {
         <footer
           className="py-8 px-6 flex flex-wrap items-center justify-between gap-4 text-xs"
           style={{
-            background: '#0a060c',
+            background: '#000000',
             borderTop: '1px solid rgba(255,255,255,0.07)',
             color: 'rgba(255,255,255,0.3)',
           }}

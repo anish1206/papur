@@ -753,6 +753,7 @@ export function WorkspacePage({
         settings={aiSettings}
         settingsLoading={aiSettingsLoading}
         settingsError={aiSettingsError}
+        dark={dark}
         onSave={onUpdateAiSettings}
         onClose={() => setSettingsOpen(false)}
       />
@@ -763,6 +764,7 @@ export function WorkspacePage({
         diffs={pendingProposal?.diffs ?? []}
         applying={applyingDiff}
         error={diffError}
+        dark={dark}
         onAccept={handleAcceptDiff}
         onReject={() => setPendingProposal(null)}
       />

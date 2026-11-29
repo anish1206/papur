@@ -15,6 +15,7 @@ interface DiffReviewModalProps {
   diffs: PendingFileDiff[]
   applying: boolean
   error: string | null
+  dark?: boolean
   onAccept: () => Promise<void>
   onReject: () => void
 }
@@ -25,6 +26,7 @@ export function DiffReviewModal({
   diffs,
   applying,
   error,
+  dark = false,
   onAccept,
   onReject,
 }: DiffReviewModalProps) {
@@ -50,30 +52,46 @@ export function DiffReviewModal({
   const activeDiff = diffs.find((d) => d.path === selectedPath) ?? diffs[0]
   const lines = computeLineDiff(activeDiff.beforeContent, activeDiff.afterContent)
 
+  const d = dark
+  const overlay    = d ? 'bg-black/60'           : 'bg-ink/30'
+  const cardBg     = d ? 'bg-[#1a1b1e]'          : 'bg-surface'
+  const border     = d ? 'border-[#2d2f36]'      : 'border-hairline'
+  const headerBg   = d ? 'bg-[#141517]'          : 'bg-canvas-soft'
+  const textPri    = d ? 'text-[#d4d4d8]'        : 'text-ink'
+  const textMuted  = d ? 'text-[#6b7280]'        : 'text-ink-muted'
+  const textSec    = d ? 'text-[#a1a1aa]'        : 'text-ink-secondary'
+  const editorBg   = d ? 'bg-[#141517]'          : 'bg-surface'
+  const sidebarBg  = d ? 'bg-[#141517]'          : 'bg-canvas-soft'
+  const btnOutline = d
+    ? 'bg-[#1f2024] hover:bg-[#2a2b30] text-[#d4d4d8] border-[#2d2f36]'
+    : 'bg-surface hover:bg-canvas text-ink border-hairline'
+  const addLineBg  = d ? 'bg-[#14301f]'          : 'bg-accent-green/10'
+  const remLineBg  = d ? 'bg-[#301414]'          : 'bg-accent-orange/10'
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="diff-review-title"
-      className="fixed inset-0 z-50 bg-ink/30 flex items-center justify-center p-4"
+      className={`fixed inset-0 z-50 ${overlay} flex items-center justify-center p-4`}
     >
-      <div className="w-full max-w-4xl max-h-[88vh] bg-surface rounded-xl elevation-2 border border-hairline flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-hairline flex items-center justify-between gap-4">
+      <div className={`w-full max-w-4xl max-h-[88vh] ${cardBg} rounded-xl elevation-2 border ${border} flex flex-col overflow-hidden`}>
+        <div className={`px-6 py-4 border-b ${border} flex items-center justify-between gap-4`}>
           <div>
-            <h2 id="diff-review-title" className="type-heading-3 text-ink">
+            <h2 id="diff-review-title" className={`type-heading-3 ${textPri}`}>
               Review proposed changes
             </h2>
-            <p className="type-caption text-ink-muted mt-0.5">
+            <p className={`type-caption ${textMuted} mt-0.5`}>
               Autosave is paused on affected files until you accept or reject.
             </p>
           </div>
-          <span className="type-caption text-ink-secondary">
+          <span className={`type-caption ${textSec}`}>
             {diffs.length} {diffs.length === 1 ? 'file' : 'files'} affected
           </span>
         </div>
 
         {explanation && (
-          <div className="px-6 py-3 bg-canvas-soft border-b border-hairline type-body-sm text-ink-secondary">
+          <div className={`px-6 py-3 ${headerBg} border-b ${border} type-body-sm ${textSec}`}>
             {explanation}
           </div>
         )}
@@ -81,7 +99,7 @@ export function DiffReviewModal({
         {error && (
           <div
             role="alert"
-            className="mx-6 mt-3 p-3 rounded-md border border-accent-orange bg-canvas-soft type-caption text-ink"
+            className={`mx-6 mt-3 p-3 rounded-md border border-accent-orange ${headerBg} type-caption ${textPri}`}
           >
             {error}
           </div>
@@ -91,21 +109,21 @@ export function DiffReviewModal({
           {diffs.length > 1 && (
             <nav
               aria-label="Modified files"
-              className="w-52 shrink-0 border-r border-hairline bg-canvas-soft p-2 overflow-y-auto"
+              className={`w-52 shrink-0 border-r ${border} ${sidebarBg} p-2 overflow-y-auto`}
             >
               <ul className="space-y-1">
-                {diffs.map((d) => (
-                  <li key={d.path}>
+                {diffs.map((diff) => (
+                  <li key={diff.path}>
                     <button
                       type="button"
-                      onClick={() => setSelectedPath(d.path)}
+                      onClick={() => setSelectedPath(diff.path)}
                       className={`w-full text-left px-2.5 py-1.5 rounded-sm type-caption truncate cursor-pointer ${
-                        d.path === activeDiff.path
-                          ? 'bg-surface text-primary font-medium border border-hairline'
-                          : 'text-ink hover:bg-surface'
+                        diff.path === activeDiff.path
+                          ? `${d ? 'bg-[#1f2024]' : 'bg-surface'} text-primary font-medium border ${border}`
+                          : `${textPri} ${d ? 'hover:bg-[#1f2024]' : 'hover:bg-surface'}`
                       }`}
                     >
-                      {d.isNewFile ? `+ ${d.path}` : d.path}
+                      {diff.isNewFile ? `+ ${diff.path}` : diff.path}
                     </button>
                   </li>
                 ))}
@@ -113,23 +131,23 @@ export function DiffReviewModal({
             </nav>
           )}
 
-          <div className="flex-1 overflow-auto p-4 font-mono text-xs bg-surface">
-            <div className="type-caption font-sans font-medium text-ink-muted mb-2">
+          <div className={`flex-1 overflow-auto p-4 font-mono text-xs ${editorBg}`}>
+            <div className={`type-caption font-sans font-medium ${textMuted} mb-2`}>
               {activeDiff.path} {activeDiff.isNewFile ? '(new file)' : ''}
             </div>
-            <div className="border border-hairline rounded-md overflow-hidden">
+            <div className={`border ${border} rounded-md overflow-hidden`}>
               {lines.map((line, idx) => (
                 <div
                   key={idx}
                   className={`px-3 py-0.5 whitespace-pre-wrap break-all ${
                     line.type === 'add'
-                      ? 'bg-accent-green/10 text-ink'
+                      ? `${addLineBg} ${textPri}`
                       : line.type === 'remove'
-                        ? 'bg-accent-orange/10 text-ink-secondary line-through'
-                        : 'text-ink-muted'
+                        ? `${remLineBg} ${textSec} line-through`
+                        : textMuted
                   }`}
                 >
-                  <span className="inline-block w-5 select-none text-ink-faint">
+                  <span className={`inline-block w-5 select-none ${d ? 'text-[#4b5563]' : 'text-ink-faint'}`}>
                     {line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' '}
                   </span>
                   {line.text || ' '}
@@ -139,12 +157,12 @@ export function DiffReviewModal({
           </div>
         </div>
 
-        <div className="px-6 py-4 border-t border-hairline bg-canvas-soft flex items-center justify-end gap-3">
+        <div className={`px-6 py-4 border-t ${border} ${headerBg} flex items-center justify-end gap-3`}>
           <button
             type="button"
             disabled={applying}
             onClick={onReject}
-            className="bg-surface hover:bg-canvas text-ink type-button rounded-md border border-hairline px-4 py-1.5 disabled:opacity-50 cursor-pointer"
+            className={`${btnOutline} type-button rounded-md border px-4 py-1.5 disabled:opacity-50 cursor-pointer`}
           >
             Reject
           </button>
