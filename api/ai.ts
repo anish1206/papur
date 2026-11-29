@@ -107,15 +107,6 @@ async function validateCustomBaseUrl(rawUrl: string): Promise<URL> {
   }
 
   const hostname = parsed.hostname
-  const isLocalDevelopmentUrl =
-    process.env.NODE_ENV !== 'production' &&
-    parsed.protocol === 'http:' &&
-    hostname === '127.0.0.1'
-  if (isLocalDevelopmentUrl) return parsed
-
-  if (parsed.protocol !== 'https:') {
-    throw new Error('Custom baseUrl must use HTTPS, except HTTP on 127.0.0.1 during development.')
-  }
 
   if (net.isIP(hostname)) {
     if (isPrivateOrReservedIp(hostname)) {
