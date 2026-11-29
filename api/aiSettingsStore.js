@@ -38,7 +38,7 @@ async function requestSettings(userId, init = {}, select) {
   const response = await fetch(`${url}/rest/v1/user_ai_settings?${query}`, {
     ...init,
     headers,
-    redirect: 'error',
+    redirect: 'manual',
   })
 
   if (!response.ok) {
