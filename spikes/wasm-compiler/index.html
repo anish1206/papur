@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Papur Spike 1 — WASM LaTeX Compiler Validation</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 820px; margin: 32px auto; padding: 0 16px; background: #f6f5f4; color: #000; }
+      button { background: #0075de; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+      button:disabled { opacity: 0.6; cursor: not-allowed; }
+      pre { background: #fff; border: 1px solid #e6e6e6; padding: 12px; border-radius: 8px; overflow: auto; max-height: 360px; font-size: 12px; }
+      iframe { width: 100%; height: 480px; border: 1px solid #e6e6e6; border-radius: 8px; margin-top: 16px; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <h1>Spike 1: Browser WASM LaTeX Validation</h1>
+    <p>Validates multi-file <code>\input{}</code>, PNG <code>\includegraphics{}</code>, <code>amsmath</code>, <code>graphicx</code>, <code>booktabs</code>, and <code>hyperref</code> inside a Web Worker.</p>
+    <button id="run">Run WASM Compile Test</button>
+    <p id="status">Idle</p>
+    <pre id="log"></pre>
+    <iframe id="pdf" title="Compiled PDF"></iframe>
+    <script type="module">
+      const runBtn = document.getElementById('run');
+      const statusEl = document.getElementById('status');
+      const logEl = document.getElementById('log');
+      const pdfFrame = document.getElementById('pdf');
+
+      // 1x1 valid PNG pixel for testing \includegraphics without external assets
+      const TINY_PNG = Uint8Array.from(atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+      ), c => c.charCodeAt(0));
+
+      const MAIN_TEX = `\\documentclass{article}
+\\usepackage{amsmath}
+\\usepackage{graphicx}
+\\usepackage{booktabs}
+\\usepackage{hyperref}
+\\title{Papur Spike 1}
+\\begin{document}
+\\maketitle
+\\input{sections/intro.tex}
+\\begin{table}[h]
+\\centering
+\\begin{tabular}{ll}
+\\toprule
+Package & Status \\\\
+\\midrule
+amsmath & $E = mc^2$ \\\\
+graphicx & \\includegraphics[width=1cm]{assets/dot.png} \\\\
+\\bottomrule
+\\end{tabular}
+\\end{table}
+\\end{document}`;
+
+      const INTRO_TEX = `\\section{Introduction}
+Multi-file compilation via \\texttt{\\textbackslash input} works in browser WASM.`;
+
+      runBtn.addEventListener('click', () => {
+        runBtn.disabled = true;
+        statusEl.textContent = 'Initializing SwiftLaTeX Web Worker...';
+        logEl.textContent = '';
+
+        const worker = new Worker('./worker.js');
+        const t0 = performance.now();
+
+        worker.onmessage = (e) => {
+          const msg = e.data;
+          if (msg.type === 'log') {
+            logEl.textContent += msg.line + '\n';
+          } else if (msg.type === 'done') {
+            const elapsed = Math.round(performance.now() - t0);
+            runBtn.disabled = false;
+            if (msg.pdf) {
+              statusEl.textContent = `PASS: compiled ${msg.pdf.byteLength} bytes in ${elapsed} ms`;
+              const blob = new Blob([msg.pdf], { type: 'application/pdf' });
+              pdfFrame.src = URL.createObjectURL(blob);
+            } else {
+              statusEl.textContent = `FAIL (${elapsed} ms): exit status ${msg.status}`;
+            }
+            worker.terminate();
+          }
+        };
+
+        worker.postMessage({
+          entrypoint: 'main.tex',
+          files: [
+            { path: 'main.tex', bytes: new TextEncoder().encode(MAIN_TEX) },
+            { path: 'sections/intro.tex', bytes: new TextEncoder().encode(INTRO_TEX) },
+            { path: 'assets/dot.png', bytes: TINY_PNG },
+          ],
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,255 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  callAiRelay,
+  type AiProvider,
+  type AiSettings,
+  type AiSettingsDraft,
+} from '@/lib/aiClient'
+
+interface AiSettingsModalProps {
+  open: boolean
+  settings: AiSettings
+  settingsLoading: boolean
+  settingsError: string | null
+  onSave: (next: AiSettingsDraft) => Promise<AiSettings>
+  onClose: () => void
+}
+
+const DEFAULT_MODELS: Record<AiProvider, string> = {
+  gemini: 'gemini-1.5-flash',
+  openai: 'gpt-4o-mini',
+  'openai-compatible': 'gpt-4o-mini',
+}
+
+export function AiSettingsModal({
+  open,
+  settings,
+  settingsLoading,
+  settingsError,
+  onSave,
+  onClose,
+}: AiSettingsModalProps) {
+  const [draft, setDraft] = useState<AiSettingsDraft>({ ...settings, apiKey: '' })
+  const [testing, setTesting] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setDraft({ ...settings, apiKey: '' })
+    setTestResult(null)
+    setSaveError(null)
+  }, [settings, settingsError, open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
+  if (!open) return null
+
+  const handleTest = async () => {
+    setTesting(true)
+    setTestResult(null)
+    setSaveError(null)
+    try {
+      const reply = await callAiRelay({ mode: 'test-connection', settingsDraft: draft })
+      setTestResult({ ok: true, text: `Connected (${reply.slice(0, 40)})` })
+    } catch (err) {
+      setTestResult({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Connection test failed.',
+      })
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setSaveError(null)
+    try {
+      await onSave(draft)
+      onClose()
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not save AI settings.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ai-settings-title"
+      className="fixed inset-0 z-50 bg-ink/30 flex items-center justify-center p-4"
+    >
+      <div className="w-full max-w-md bg-surface rounded-xl elevation-2 p-6 border border-hairline">
+        <div className="flex items-center justify-between mb-3">
+          <h2 id="ai-settings-title" className="type-heading-3 text-ink">
+            AI settings
+          </h2>
+          <button
+            type="button"
+          disabled={saving || testing || settingsLoading}
+            onClick={onClose}
+            className="type-caption text-ink-muted hover:text-ink disabled:opacity-50 cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+
+        <p className="type-caption text-ink-muted mb-4">
+          Saved API keys are encrypted on the server and are not returned to the browser. Usage is
+          billed directly to your provider account.
+        </p>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {settingsLoading && (
+            <div role="status" className="type-caption text-ink-muted">
+              Loading saved AI settings...
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="ai-provider" className="block type-caption text-ink-secondary mb-1">
+              Provider
+            </label>
+            <select
+              id="ai-provider"
+              disabled={settingsLoading || saving || testing}
+              value={draft.provider}
+              onChange={(e) => {
+                const provider = e.target.value as AiProvider
+                setDraft((prev) => ({
+                  ...prev,
+                  provider,
+                  model: DEFAULT_MODELS[provider],
+                }))
+              }}
+              className="w-full bg-surface text-ink type-body-sm rounded-xs border border-hairline px-3 py-2"
+            >
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI</option>
+              <option value="openai-compatible">OpenAI-compatible (custom endpoint)</option>
+            </select>
+          </div>
+
+          {draft.provider === 'openai-compatible' && (
+            <div>
+              <label htmlFor="ai-base-url" className="block type-caption text-ink-secondary mb-1">
+                Base URL (HTTPS required, except local 127.0.0.1 in development)
+              </label>
+              <input
+                id="ai-base-url"
+                type="url"
+                required
+                disabled={settingsLoading || saving || testing}
+                placeholder="https://api.example.com/v1"
+                value={draft.baseUrl}
+                onChange={(e) => setDraft((prev) => ({ ...prev, baseUrl: e.target.value }))}
+                className="w-full bg-surface text-ink type-body-sm rounded-xs border border-hairline px-3 py-2"
+              />
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="ai-model" className="block type-caption text-ink-secondary mb-1">
+              Model identifier
+            </label>
+            <input
+              id="ai-model"
+              type="text"
+              required
+              disabled={settingsLoading || saving || testing}
+              placeholder="gemini-2.5-flash"
+              value={draft.model}
+              onChange={(e) => setDraft((prev) => ({ ...prev, model: e.target.value }))}
+              className="w-full bg-surface text-ink type-body-sm rounded-xs border border-hairline px-3 py-2"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="ai-key" className="block type-caption text-ink-secondary mb-1">
+              Provider API key
+            </label>
+            <input
+              id="ai-key"
+              type="password"
+              required={!settings.hasApiKey}
+              disabled={settingsLoading || saving || testing}
+              autoComplete="off"
+              placeholder={
+                settings.hasApiKey ? 'Saved key. Leave blank to keep it.' : 'Paste your API key'
+              }
+              value={draft.apiKey}
+              onChange={(e) => setDraft((prev) => ({ ...prev, apiKey: e.target.value }))}
+              className="w-full bg-surface text-ink type-body-sm rounded-xs border border-hairline px-3 py-2"
+            />
+          </div>
+
+          {(settingsError || saveError) && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-md border border-accent-orange text-ink type-caption"
+            >
+              {saveError ?? settingsError}
+            </div>
+          )}
+
+          {testResult && (
+            <div
+              role="status"
+              className={`p-2.5 rounded-md border type-caption ${
+                testResult.ok ? 'border-accent-green text-ink' : 'border-accent-orange text-ink'
+              }`}
+            >
+              {testResult.text}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-2">
+            <button
+              type="button"
+              disabled={
+                settingsLoading ||
+                testing ||
+                saving ||
+                (!draft.apiKey && !settings.hasApiKey) ||
+                !draft.model
+              }
+              onClick={handleTest}
+              className="bg-surface hover:bg-canvas-soft text-ink type-button rounded-md border border-hairline px-3.5 py-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              {testing ? 'Testing...' : 'Test connection'}
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={settingsLoading || saving || testing}
+                onClick={onClose}
+                className="type-button text-ink-muted hover:text-ink px-3 py-1.5 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={settingsLoading || saving || testing}
+                className="bg-primary hover:bg-primary-active text-on-primary type-button rounded-full px-5 py-1.5 cursor-pointer"
+              >
+                {saving ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

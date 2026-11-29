@@ -1,0 +1,11 @@
+Bundled TeX assets are stored gzip-compressed and served with Content-Encoding: gzip.
+
+swiftlatexpdftex.fmt
+Source: SwiftLaTeX/Texlive-Ondemand at commit
+cc2146e220658f5ee0f8643355252ae0995fbc98
+Repository license: AGPL-3.0
+https://github.com/SwiftLaTeX/Texlive-Ondemand/tree/cc2146e220658f5ee0f8643355252ae0995fbc98
+
+pdftex.map
+Source: TeX Live 2026 package server, format file ID 11.
+https://texlive2026.texlyre.org/11/pdftex.map
