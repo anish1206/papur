@@ -295,11 +295,17 @@ function ShowcaseRow({
 export function LandingPage() {
   const navigate = useNavigate()
   const [scrolled, setScrolled] = useState(false)
+  const [navHidden, setNavHidden] = useState(false)
+
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  // Scroll-to-glass nav
+  // Hide nav after scrolling past hero (~100vh), show glass style before that
   useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 20)
+    const handler = () => {
+      const y = window.scrollY
+      setScrolled(y > 20)
+      setNavHidden(y > window.innerHeight * 0.85)
+    }
     window.addEventListener('scroll', handler, { passive: true })
     return () => window.removeEventListener('scroll', handler)
   }, [])
@@ -473,12 +479,17 @@ export function LandingPage() {
           {/* ── Navbar ───────────────────────────────────────────────── */}
           <header
             className="anim-nav fixed top-0 left-0 right-0 z-30 transition-all duration-300"
-            style={scrolled ? {
-              background: 'rgba(8,8,10,0.75)',
-              backdropFilter: 'blur(14px)',
-              WebkitBackdropFilter: 'blur(14px)',
-              borderBottom: '1px solid rgba(255,255,255,0.08)',
-            } : {}}
+            style={{
+              ...(scrolled ? {
+                background: 'rgba(8,8,10,0.75)',
+                backdropFilter: 'blur(14px)',
+                WebkitBackdropFilter: 'blur(14px)',
+                borderBottom: '1px solid rgba(255,255,255,0.08)',
+              } : {}),
+              opacity: navHidden ? 0 : 1,
+              pointerEvents: navHidden ? 'none' : 'auto',
+              transform: navHidden ? 'translateY(-8px)' : 'translateY(0)',
+            }}
           >
             <div
               className="w-full px-6 md:px-8"
