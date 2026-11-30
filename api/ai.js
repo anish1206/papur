@@ -133,16 +133,24 @@ async function callGemini(apiKey, model, system, user, history) {
 }
 
 async function callOpenAi(baseUrl, apiKey, model, system, user, history) {
-  const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`
+  const url = `${baseUrl}/chat/completions`
   const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content: user }]
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({ ...(model ? { model } : {}), messages }),
   })
+
+  // Some endpoints return HTML error pages — guard against JSON parse failure
+  const contentType = r.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) {
+    const text = await r.text()
+    throw new Error(`Provider error (${r.status}): ${text.slice(0, 200)}`)
+  }
+
   const body = await r.json()
   if (!r.ok || body.error) {
-    const msg = body.error?.message ?? r.statusText
+    const msg = body.error?.message ?? body.error ?? r.statusText
     throw new Error(`Provider error (${r.status}): ${msg}`)
   }
   const text = body.choices?.[0]?.message?.content
@@ -220,7 +228,13 @@ export default async function handler(req) {
   } catch (err) { return settingsError(err) }
   if (!apiKey) return jsonResponse(400, { error: 'Enter an API key to test this connection.' })
 
-  const baseUrl = prov.provider === 'openai-compatible' ? prov.baseUrl : 'https://api.openai.com/v1'
+  const baseUrl = prov.provider === 'openai-compatible'
+    ? (prov.baseUrl ?? '').replace(/\/+$/, '')
+    : 'https://api.openai.com/v1'
+
+  if (prov.provider === 'openai-compatible' && !baseUrl) {
+    return jsonResponse(400, { error: 'Enter a Base URL for your OpenAI-compatible endpoint.' })
+  }
 
   try {
     const system = parsed.mode === 'test-connection' ? 'Reply with the single word OK.' : buildSystem()
