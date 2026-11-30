@@ -135,11 +135,24 @@ async function callGemini(apiKey, model, system, user, history) {
 async function callOpenAi(baseUrl, apiKey, model, system, user, history) {
   const url = `${baseUrl}/chat/completions`
   const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content: user }]
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ ...(model ? { model } : {}), messages }),
-  })
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 25000)
+
+  let r
+  try {
+    r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ ...(model ? { model } : {}), messages }),
+      signal: controller.signal,
+    })
+  } catch (err) {
+    clearTimeout(timeout)
+    if (err?.name === 'AbortError') throw new Error('Provider timed out after 25s.')
+    throw new Error(`Failed to reach provider: ${err?.message ?? err}`)
+  }
+  clearTimeout(timeout)
 
   // Some endpoints return HTML error pages — guard against JSON parse failure
   const contentType = r.headers.get('content-type') ?? ''
@@ -159,7 +172,7 @@ async function callOpenAi(baseUrl, apiKey, model, system, user, history) {
 }
 
 // ── Handler ────────────────────────────────────────────────────────────────
-export default async function handler(req) {
+async function handleRequest(req) {
   if (!['GET', 'PUT', 'POST'].includes(req.method)) {
     return jsonResponse(405, { error: 'Method not allowed.' })
   }
@@ -252,5 +265,14 @@ export default async function handler(req) {
     const msg = err instanceof Error ? err.message : 'AI request failed.'
     console.error('[ai] provider error:', msg)
     return jsonResponse(502, { error: redact(msg, apiKey) })
+  }
+}
+
+export default async function handler(req) {
+  try {
+    return await handleRequest(req)
+  } catch (err) {
+    console.error('[ai] unhandled error:', err?.message ?? err)
+    return jsonResponse(500, { error: 'Internal server error. Check Vercel function logs.' })
   }
 }
