@@ -1,3 +1,3 @@
-1. [] open ai conpatible api issue fix
-2. [] update texts onlandin page
+1. [] open ai conpatible api issue fix (this is a core issues with FreeLLMAPI, coz it runs locally), so use the gemini api only or deploy the localhost api to some clould like render
+2. [x] update texts onlandin page
 3. [] security verification with skills
