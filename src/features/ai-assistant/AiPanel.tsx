@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { AiSettings } from '@/lib/aiClient'
 
 export interface ChatMessage {
@@ -33,6 +33,11 @@ export function AiPanel({
   const [expanded, setExpanded] = useState(true)
   const [panelHeight, setPanelHeight] = useState(DEFAULT_H)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  // Scroll to bottom whenever a new message arrives or thinking bubble appears
+  useEffect(() => {
+    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 30)
+  }, [messages.length, busy])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -136,7 +141,7 @@ export function AiPanel({
       {expanded && (
         <div className="flex flex-col flex-1 min-h-0 p-3 gap-2.5">
           {/* Messages — fills remaining space */}
-          {messages.length > 0 && (
+          {(messages.length > 0 || busy) && (
             <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
               {messages.map((msg, idx) => (
                 <div
@@ -149,6 +154,31 @@ export function AiPanel({
                   <span className="whitespace-pre-wrap">{msg.content}</span>
                 </div>
               ))}
+              {busy && (
+                <div className={`rounded-md px-3 py-2 type-caption flex items-center gap-1.5 ${aiBubble}`}>
+                  <span className={`font-semibold mr-0.5 ${mutedClr}`}>Assistant:</span>
+                  <span className={`text-xs ${mutedClr}`}>Thinking</span>
+                  <span className="flex items-center gap-0.5 ml-0.5">
+                    {[0, 1, 2].map(i => (
+                      <span
+                        key={i}
+                        className="inline-block w-1 h-1 rounded-full"
+                        style={{
+                          background: d ? '#6b7280' : '#a39e98',
+                          animation: 'aiDotBounce 1.2s ease-in-out infinite',
+                          animationDelay: `${i * 0.2}s`,
+                        }}
+                      />
+                    ))}
+                  </span>
+                  <style>{`
+                    @keyframes aiDotBounce {
+                      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+                      40%           { transform: translateY(-4px); opacity: 1; }
+                    }
+                  `}</style>
+                </div>
+              )}
               <div ref={messagesEndRef} />
             </div>
           )}

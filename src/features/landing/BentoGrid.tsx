@@ -63,7 +63,7 @@ function BentoTile({
       <div
         className="absolute top-0 inset-x-0 h-1/4 pointer-events-none select-none z-0"
         style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 4 4' width='4' height='4' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='1' height='1' x='0' y='0' fill='white' fill-opacity='0.16'/%3E%3Crect width='1' height='1' x='2' y='2' fill='white' fill-opacity='0.16'/%3E%3Crect width='1' height='1' x='1' y='3' fill='white' fill-opacity='0.08'/%3E%3Crect width='1' height='1' x='3' y='1' fill='white' fill-opacity='0.08'/%3E%3C/svg%3E")`,
+          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 4 4' width='4' height='4' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='1' height='1' x='0' y='0' fill='%2360a5fa' fill-opacity='0.22'/%3E%3Crect width='1' height='1' x='2' y='2' fill='%2360a5fa' fill-opacity='0.22'/%3E%3Crect width='1' height='1' x='1' y='3' fill='%233b82f6' fill-opacity='0.12'/%3E%3Crect width='1' height='1' x='3' y='1' fill='%233b82f6' fill-opacity='0.12'/%3E%3C/svg%3E")`,
           backgroundRepeat: 'repeat',
           maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 100%)',
           WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 100%)',

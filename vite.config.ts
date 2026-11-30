@@ -29,7 +29,7 @@ const serveBundledTexliveAssets: Plugin = {
       const requestPath = (req.url ?? '/').split('?', 1)[0]
       if (requestPath === '/api/ai') {
         void server
-          .ssrLoadModule('/api/ai.ts')
+          .ssrLoadModule(resolve(__dirname, 'api/ai-dev.ts'), { fixStacktrace: true })
           .then(({ default: handler }) => handler(req, res))
           .catch(next)
         return

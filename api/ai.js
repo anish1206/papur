@@ -21,7 +21,7 @@ const rateBuckets = new Map()
 const SettingsSchema = z.object({
   provider: z.enum(['gemini', 'openai', 'openai-compatible']),
   baseUrl: z.string().max(2048).default(''),
-  model: z.string().trim().min(1).max(120),
+  model: z.string().trim().max(120).default(''),
   apiKey: z.string().max(512).optional(),
 })
 
@@ -138,7 +138,7 @@ async function callOpenAi(baseUrl, apiKey, model, system, user, history) {
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, messages }),
+    body: JSON.stringify({ ...(model ? { model } : {}), messages }),
   })
   const body = await r.json()
   if (!r.ok || body.error) {

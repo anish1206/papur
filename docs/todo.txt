@@ -1,0 +1,3 @@
+1. [] open ai conpatible api issue fix
+2. [] update texts onlandin page
+3. [] security verification with skills

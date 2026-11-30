@@ -152,9 +152,9 @@ const SHOWCASE_ROWS: {
 }[] = [
   {
     img: '/artifacts/3.png',
-    headline: 'Organize every paper, chapter, and asset',
-    sub: 'Manage multi-file projects, bibliographies, and figures with a unified workspace tree and continuous local auto-save.',
-    features: ['Multi-file project tree', 'BibTeX citation manager', 'Offline-first storage', 'Asset & figure explorer'],
+    headline: 'Compile in seconds, right in your browser',
+    sub: 'WebAssembly TeX compiles your document locally with zero queue. Live diagnostics and SyncTeX keep you in flow.',
+    features: ['Live error diagnostics', 'SyncTeX jump-to-source', 'Instant WebAssembly TeX', 'Multi-file compilation'],
   },
   {
     img: '/artifacts/2.png',
@@ -164,10 +164,10 @@ const SHOWCASE_ROWS: {
   },
   {
     img: '/artifacts/1.png',
-    headline: 'Compile in seconds, right in your browser',
-    sub: 'WebAssembly TeX compiles your document locally with zero queue. Live diagnostics and SyncTeX keep you in flow.',
-    features: ['Live error diagnostics', 'SyncTeX jump-to-source', 'Instant WebAssembly TeX', 'Multi-file compilation'],
-  },
+    headline: 'Organize every paper, chapter, and asset',
+    sub: 'Manage multi-file projects, bibliographies, and figures with a unified workspace tree and continuous local auto-save.',
+    features: ['Multi-file project tree', 'BibTeX citation manager', 'Offline-first storage', 'Asset & figure explorer'],
+    },
   {
     img: '/artifacts/4.png',
     headline: 'Bring your own AI key — private by design',
@@ -226,7 +226,7 @@ function ShowcaseRow({
               className={`relative w-full ${
                 flip
                   ? 'lg:w-[130%] lg:-ml-[30%] lg:justify-self-start'
-                  : 'lg:w-[130%] lg:-mr-[30%] lg:justify-self-end'
+                  : 'lg:w-[115%] lg:-mr-[15%] lg:justify-self-end'
               }`}
             >
               {/* Rounded card with prominent thick border, top glow, and bottom border fade/dissolve */}

@@ -91,7 +91,7 @@ export function ProjectsDashboard() {
     <div
       className="min-h-screen flex flex-col"
       style={{
-        backgroundImage: 'url(/blackhole-2-1.jpg-dithered.png)',
+        backgroundImage: 'url(/dark-textured-surface-with-a-spotlight-photo.jpg)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundAttachment: 'fixed',

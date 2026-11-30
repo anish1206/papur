@@ -126,7 +126,7 @@ export function AiSettingsModal({
           billed directly to your provider account.
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
           {settingsLoading && (
             <div role="status" className={`type-caption ${textMuted}`}>
               Loading saved AI settings...
@@ -167,6 +167,7 @@ export function AiSettingsModal({
                 type="text"
                 required
                 disabled={settingsLoading || saving || testing}
+                autoComplete="off"
                 placeholder="https://api.example.com/v1"
                 value={draft.baseUrl}
                 onChange={(e) => setDraft((prev) => ({ ...prev, baseUrl: e.target.value }))}
@@ -179,16 +180,30 @@ export function AiSettingsModal({
             <label htmlFor="ai-model" className={`block type-caption ${textSec} mb-1`}>
               Model identifier
             </label>
-            <input
-              id="ai-model"
-              type="text"
-              required
-              disabled={settingsLoading || saving || testing}
-              placeholder="gemini-2.5-flash"
-              value={draft.model}
-              onChange={(e) => setDraft((prev) => ({ ...prev, model: e.target.value }))}
-              className={inputCls}
-            />
+            {draft.provider === 'openai-compatible' ? (
+              <input
+                id="ai-model"
+                type="text"
+                disabled={settingsLoading || saving || testing}
+                autoComplete="off"
+                placeholder="(optional)"
+                value={draft.model}
+                onChange={(e) => setDraft((prev) => ({ ...prev, model: e.target.value }))}
+                className={inputCls}
+              />
+            ) : (
+              <input
+                id="ai-model"
+                type="text"
+                required
+                disabled={settingsLoading || saving || testing}
+                autoComplete="off"
+                placeholder="gemini-2.5-flash"
+                value={draft.model}
+                onChange={(e) => setDraft((prev) => ({ ...prev, model: e.target.value }))}
+                className={inputCls}
+              />
+            )}
           </div>
 
           <div>
@@ -200,7 +215,7 @@ export function AiSettingsModal({
               type="password"
               required={!settings.hasApiKey}
               disabled={settingsLoading || saving || testing}
-              autoComplete="off"
+              autoComplete="new-password"
               placeholder={
                 settings.hasApiKey ? 'Saved key. Leave blank to keep it.' : 'Paste your API key'
               }
@@ -240,7 +255,7 @@ export function AiSettingsModal({
                 testing ||
                 saving ||
                 (!draft.apiKey && !settings.hasApiKey) ||
-                !draft.model
+                (draft.provider !== 'openai-compatible' && !draft.model)
               }
               onClick={handleTest}
               className={`${btnOutline} type-button rounded-md px-3.5 py-1.5 disabled:opacity-50 cursor-pointer`}

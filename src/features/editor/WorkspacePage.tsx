@@ -20,7 +20,8 @@ import { compileProject } from '@/features/compile/compilerClient'
 import type { BuildDiagnostic } from '@/features/compile/logParser'
 import { AiPanel, type ChatMessage } from '@/features/ai-assistant/AiPanel'
 import { AiSettingsModal } from '@/features/ai-assistant/AiSettingsModal'
-import { DiffReviewModal, type PendingFileDiff } from '@/features/ai-assistant/DiffReviewModal'
+import { type PendingFileDiff } from '@/features/ai-assistant/DiffReviewModal'
+import { computeLineDiff } from '@/lib/diff'
 import { ToastList, type ToastMessage } from '@/components/Toast'
 import {
   callAiRelay,
@@ -597,9 +598,17 @@ export function WorkspacePage({
             type="button"
             disabled={compiling}
             onClick={handleCompile}
-            className="bg-primary hover:bg-primary-active text-on-primary type-caption font-medium rounded-full px-4 py-1.5 disabled:opacity-60 cursor-pointer"
+            className="bg-primary hover:bg-primary-active text-on-primary type-caption font-medium rounded-full px-4 py-1.5 disabled:opacity-60 cursor-pointer flex items-center gap-1.5"
           >
-            {compiling ? 'Compiling...' : 'Compile'}
+            {compiling ? (
+              <>
+                <svg className="w-3 h-3 animate-spin" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                  <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.5" />
+                  <path d="M10.5 6a4.5 4.5 0 0 0-4.5-4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+                Compiling
+              </>
+            ) : 'Compile'}
           </button>
         </div>
       </header>
@@ -665,9 +674,83 @@ export function WorkspacePage({
 
         {/* Editor column */}
         <div className={`flex-1 flex flex-col min-w-0 min-h-0 ${editorBg}`}>
+          {/* ── Inline diff review bar ─────────────────────────────────── */}
+          {pendingProposal && lockedPaths.has(activePath) && (() => {
+            const activeDiff = pendingProposal.diffs.find(d => d.path === activePath)!
+            const otherCount = pendingProposal.diffs.length - 1
+            return (
+              <div
+                className={`shrink-0 flex flex-col gap-0 border-b ${headerBorder}`}
+                style={{ background: dk ? '#0f1a12' : '#f0faf2' }}
+              >
+                {/* Accept / Reject row */}
+                <div className="px-3 py-1.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="type-caption" style={{ color: dk ? '#86efac' : '#15803d' }}>
+                      Proposed changes to <span className="font-mono font-semibold">{activePath}</span>
+                    </span>
+                    {otherCount > 0 && (
+                      <span className="type-caption" style={{ color: dk ? '#6b7280' : '#6b7280' }}>
+                        (+{otherCount} other {otherCount === 1 ? 'file' : 'files'})
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {diffError && (
+                      <span className="type-caption text-red-500 mr-1">{diffError}</span>
+                    )}
+                    {pendingProposal.diffs.length > 1 && pendingProposal.diffs.map(d => (
+                      <button
+                        key={d.path}
+                        type="button"
+                        onClick={() => setActivePath(d.path)}
+                        className={`type-caption font-mono px-2 py-0.5 rounded border cursor-pointer transition-colors ${
+                          d.path === activePath
+                            ? 'border-green-500/60 bg-green-500/10 text-green-400'
+                            : dk
+                              ? 'border-[#2d2f36] text-[#6b7280] hover:text-[#d4d4d8]'
+                              : 'border-hairline text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        {d.path}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={applyingDiff}
+                      onClick={() => setPendingProposal(null)}
+                      className="type-caption px-3 py-1 rounded-md border cursor-pointer disabled:opacity-50 transition-colors"
+                      style={{
+                        background: dk ? '#2d0f0f' : '#fff1f2',
+                        borderColor: '#ef4444',
+                        color: '#ef4444',
+                      }}
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={applyingDiff}
+                      onClick={handleAcceptDiff}
+                      className="type-caption px-3 py-1 rounded-md border cursor-pointer disabled:opacity-50 transition-colors font-semibold"
+                      style={{
+                        background: dk ? '#0f2d1a' : '#f0fdf4',
+                        borderColor: '#22c55e',
+                        color: '#22c55e',
+                      }}
+                    >
+                      {applyingDiff ? 'Applying…' : 'Accept'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
+
+          {/* Tab bar */}
           <div className={`px-3 py-1.5 border-b ${headerBorder} ${tabBg} flex items-center justify-between`}>
             <span className={`type-caption font-mono text-xs ${textMuted}`}>{activePath}</span>
-            {lockedPaths.has(activePath) && (
+            {lockedPaths.has(activePath) && !pendingProposal && (
               <span className="type-caption text-primary">
                 Locked while AI diff review is open
               </span>
@@ -675,20 +758,49 @@ export function WorkspacePage({
           </div>
 
           <div className="flex-1 min-h-0 overflow-hidden">
-            {isActiveEditable ? (
-              <CodeMirrorEditor
-                value={textBuffers[activePath] ?? ''}
-                readOnly={lockedPaths.has(activePath)}
-                dark={dark}
-                onChange={handleEditorChange}
-              />
-            ) : (
-              <div className={`h-full flex items-center justify-center p-6 text-center type-body-sm ${textMuted}`}>
-                Binary asset ({activePath}). Reference it in LaTeX with{' '}
-                <code className={`ml-1 font-mono text-xs ${textPrimary}`}>
-                  \includegraphics{'{' + activePath + '}'}
-                </code>
-                .
+            {isActiveEditable ? (() => {
+              const activeDiff = pendingProposal?.diffs.find(d => d.path === activePath)
+              const editorValue = activeDiff ? activeDiff.afterContent : (textBuffers[activePath] ?? '')
+              const diffLines = activeDiff
+                ? computeLineDiff(activeDiff.beforeContent, activeDiff.afterContent)
+                : null
+              return (
+                <CodeMirrorEditor
+                  key={activePath}
+                  value={editorValue}
+                  readOnly={lockedPaths.has(activePath)}
+                  dark={dark}
+                  diffLines={diffLines}
+                  onChange={handleEditorChange}
+                />
+              )
+            })() : (
+              <div className={`h-full flex flex-col items-center justify-center gap-4 p-6 ${dk ? 'bg-[#1a1b1e]' : 'bg-surface'}`}>
+                {binaryCache[activePath] ? (
+                  <img
+                    src={(() => {
+                      const bytes = binaryCache[activePath]
+                      let binary = ''
+                      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i])
+                      const ext = activePath.split('.').pop()?.toLowerCase() ?? 'png'
+                      const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'gif' ? 'image/gif' : ext === 'webp' ? 'image/webp' : 'image/png'
+                      return `data:${mime};base64,${btoa(binary)}`
+                    })()}
+                    alt={activePath}
+                    className="max-w-full max-h-[70vh] rounded-lg shadow-lg object-contain select-none"
+                    style={{ border: `1px solid ${dk ? '#2d2f36' : '#e5e7eb'}` }}
+                  />
+                ) : (
+                  <div className={`text-5xl ${textMuted}`}>🖼</div>
+                )}
+                <div className={`type-caption text-center ${textMuted}`}>
+                  <span className={`font-mono text-xs ${textPrimary}`}>{activePath}</span>
+                  <br />
+                  <span className="mt-1 block">Use in LaTeX:</span>
+                  <code className={`font-mono text-xs ${textPrimary}`}>
+                    \includegraphics{'{' + activePath + '}'}
+                  </code>
+                </div>
               </div>
             )}
           </div>
@@ -756,17 +868,6 @@ export function WorkspacePage({
         dark={dark}
         onSave={onUpdateAiSettings}
         onClose={() => setSettingsOpen(false)}
-      />
-
-      <DiffReviewModal
-        open={Boolean(pendingProposal)}
-        explanation={pendingProposal?.explanation ?? ''}
-        diffs={pendingProposal?.diffs ?? []}
-        applying={applyingDiff}
-        error={diffError}
-        dark={dark}
-        onAccept={handleAcceptDiff}
-        onReject={() => setPendingProposal(null)}
       />
 
       <ToastList
