@@ -676,7 +676,6 @@ export function WorkspacePage({
         <div className={`flex-1 flex flex-col min-w-0 min-h-0 ${editorBg}`}>
           {/* ── Inline diff review bar ─────────────────────────────────── */}
           {pendingProposal && lockedPaths.has(activePath) && (() => {
-            const activeDiff = pendingProposal.diffs.find(d => d.path === activePath)!
             const otherCount = pendingProposal.diffs.length - 1
             return (
               <div
