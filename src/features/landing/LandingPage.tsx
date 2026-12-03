@@ -299,13 +299,14 @@ export function LandingPage() {
 
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  // Hide nav after scrolling past hero (~100vh), show glass style before that
+  // Hide nav after scrolling past hero (~85vh), show glass style before that
   useEffect(() => {
     const handler = () => {
       const y = window.scrollY
       setScrolled(y > 20)
       setNavHidden(y > window.innerHeight * 0.85)
     }
+    handler()
     window.addEventListener('scroll', handler, { passive: true })
     return () => window.removeEventListener('scroll', handler)
   }, [])
@@ -349,8 +350,86 @@ export function LandingPage() {
         .anim-sub    { animation: fadeUp 800ms ease-out 300ms both; }
         .anim-pill   { animation: fadeUp 800ms ease-out 450ms both; }
 
+        @keyframes videoBorderSpin {
+          from { transform: translate(-50%, -50%) rotate(0deg); }
+          to   { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        .video-border-glow {
+          animation: videoBorderSpin 14s linear infinite;
+        }
+
+        @keyframes ditherDrift {
+          0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.55; }
+          50%      { transform: translate3d(-12px, -8px, 0) scale(1.03); opacity: 0.85; }
+        }
+        @keyframes ctaDitherPan {
+          0%   { background-position: 0 0; }
+          100% { background-position: 24px 24px; }
+        }
+        .cta-dither-field {
+          background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 4 4' width='4' height='4' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='1' height='1' x='0' y='0' fill='%23ffffff' fill-opacity='0.35'/%3E%3Crect width='1' height='1' x='2' y='2' fill='%23ffffff' fill-opacity='0.35'/%3E%3Crect width='1' height='1' x='1' y='3' fill='%23ffffff' fill-opacity='0.14'/%3E%3Crect width='1' height='1' x='3' y='1' fill='%23ffffff' fill-opacity='0.14'/%3E%3C/svg%3E");
+          background-repeat: repeat;
+          mask-image: radial-gradient(ellipse 55% 65% at 50% 50%, #000 0%, rgba(0,0,0,0.45) 45%, transparent 75%);
+          -webkit-mask-image: radial-gradient(ellipse 55% 65% at 50% 50%, #000 0%, rgba(0,0,0,0.45) 45%, transparent 75%);
+          animation: ditherDrift 14s ease-in-out infinite;
+        }
+        .cta-dither-btn {
+          position: relative;
+          overflow: hidden;
+          height: 50px;
+          padding: 0 34px;
+          border-radius: 999px;
+          background: rgba(24, 24, 28, 0.88);
+          border: 1.5px solid rgba(255, 255, 255, 0.28);
+          color: #ffffff;
+          font-weight: 600;
+          font-size: 16px;
+          letter-spacing: -0.01em;
+          cursor: pointer;
+          box-shadow: 0 0 28px -6px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+          transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s, box-shadow 0.25s, background 0.25s;
+        }
+        .cta-dither-btn::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 4 4' width='4' height='4' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='1' height='1' x='0' y='0' fill='%23ffffff' fill-opacity='0.14'/%3E%3Crect width='1' height='1' x='2' y='2' fill='%23ffffff' fill-opacity='0.14'/%3E%3C/svg%3E");
+          background-repeat: repeat;
+          animation: ctaDitherPan 6s linear infinite;
+          opacity: 0.7;
+          pointer-events: none;
+        }
+        .cta-dither-btn::after {
+          content: '';
+          position: absolute;
+          top: -50%;
+          left: -60%;
+          width: 45%;
+          height: 200%;
+          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+          transform: rotate(22deg);
+          transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+          pointer-events: none;
+        }
+        .cta-dither-btn:hover {
+          transform: translateY(-2px);
+          background: rgba(38, 38, 44, 0.95);
+          border-color: rgba(255, 255, 255, 0.55);
+          box-shadow: 0 0 38px -4px rgba(255, 255, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
+        .cta-dither-btn:hover::after {
+          left: 130%;
+        }
+        .cta-dither-btn:active {
+          transform: scale(0.98);
+        }
+        .cta-dither-btn:focus-visible {
+          outline: 2px solid #fff;
+          outline-offset: 4px;
+        }
+
         @media (prefers-reduced-motion: reduce) {
-          .hero-bg, .anim-nav, .anim-h1, .anim-sub, .anim-pill {
+          .hero-bg, .anim-nav, .anim-h1, .anim-sub, .anim-pill, .video-border-glow, .cta-dither-field, .cta-dither-btn::before {
             animation: none !important;
             opacity: 1 !important;
             transform: none !important;
@@ -422,6 +501,84 @@ export function LandingPage() {
         {/* Mobile menu overlay */}
         <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} onGetStarted={goToApp} />
 
+        {/* ── Navbar (outside hero stacking context; hidden past hero) ── */}
+        <header
+          className="fixed top-0 left-0 right-0 z-50 transition-all duration-300"
+          style={{
+            ...(scrolled ? {
+              background: 'rgba(8,8,10,0.75)',
+              backdropFilter: 'blur(14px)',
+              WebkitBackdropFilter: 'blur(14px)',
+              borderBottom: '1px solid rgba(255,255,255,0.08)',
+            } : {}),
+            opacity: navHidden ? 0 : 1,
+            visibility: navHidden ? 'hidden' : 'visible',
+            pointerEvents: navHidden ? 'none' : 'auto',
+            transform: navHidden ? 'translateY(-8px)' : 'translateY(0)',
+          }}
+        >
+          <div
+            className="anim-nav w-full px-6 md:px-8"
+            style={{
+              height: '72px',
+              display: 'grid',
+              gridTemplateColumns: '1fr auto 1fr',
+              alignItems: 'center',
+              gap: '16px',
+            }}
+          >
+            {/* Logo */}
+            <a
+              href="/"
+              className="flex items-center gap-2 no-underline"
+              style={{ color: '#fff', fontWeight: 700, fontSize: '20px', letterSpacing: '-0.03em' }}
+            >
+              <img src="/favicon.svg" alt="" className="w-7 h-7 rounded-md" aria-hidden="true" />
+              Papur
+            </a>
+
+            {/* Center nav — desktop */}
+            <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
+              <NavItem label="Features" items={['LaTeX editor', 'AI assistant', 'PDF preview', 'Collaboration']} />
+              <NavItem label="Templates" items={['Research paper', 'Thesis', 'CV', 'Presentation']} />
+              <NavItem label="Pricing" items={['Free', 'Pro', 'Team']} />
+              <NavItem label="Docs" items={['Getting started', 'API reference', 'Changelog']} />
+            </nav>
+
+            {/* Right actions — desktop */}
+            <div className="hidden md:flex items-center justify-end gap-5">
+              <button
+                type="button"
+                onClick={goToApp}
+                className="nav-link"
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={goToApp}
+                className="btn-pill-nav"
+              >
+                Get started free
+              </button>
+            </div>
+
+            {/* Hamburger — mobile */}
+            <div className="flex md:hidden justify-end">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
+                className="p-2 text-white/80 hover:text-white"
+              >
+                <svg viewBox="0 0 20 20" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <path d="M3 5h14M3 10h14M3 15h14" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </header>
+
         {/* ── Hero ─────────────────────────────────────────────────────── */}
         <section
           className="relative min-h-screen overflow-hidden bg-black"
@@ -475,83 +632,6 @@ export function LandingPage() {
             }}
             aria-hidden="true"
           />
-
-          {/* ── Navbar ───────────────────────────────────────────────── */}
-          <header
-            className="anim-nav fixed top-0 left-0 right-0 z-30 transition-all duration-300"
-            style={{
-              ...(scrolled ? {
-                background: 'rgba(8,8,10,0.75)',
-                backdropFilter: 'blur(14px)',
-                WebkitBackdropFilter: 'blur(14px)',
-                borderBottom: '1px solid rgba(255,255,255,0.08)',
-              } : {}),
-              opacity: navHidden ? 0 : 1,
-              pointerEvents: navHidden ? 'none' : 'auto',
-              transform: navHidden ? 'translateY(-8px)' : 'translateY(0)',
-            }}
-          >
-            <div
-              className="w-full px-6 md:px-8"
-              style={{
-                height: '72px',
-                display: 'grid',
-                gridTemplateColumns: '1fr auto 1fr',
-                alignItems: 'center',
-                gap: '16px',
-              }}
-            >
-              {/* Logo */}
-              <a
-                href="/"
-                className="flex items-center gap-2 no-underline"
-                style={{ color: '#fff', fontWeight: 700, fontSize: '20px', letterSpacing: '-0.03em' }}
-              >
-                <img src="/favicon.svg" alt="" className="w-7 h-7 rounded-md" aria-hidden="true" />
-                Papur
-              </a>
-
-              {/* Center nav — desktop */}
-              <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
-                <NavItem label="Features" items={['LaTeX editor', 'AI assistant', 'PDF preview', 'Collaboration']} />
-                <NavItem label="Templates" items={['Research paper', 'Thesis', 'CV', 'Presentation']} />
-                <NavItem label="Pricing" items={['Free', 'Pro', 'Team']} />
-                <NavItem label="Docs" items={['Getting started', 'API reference', 'Changelog']} />
-              </nav>
-
-              {/* Right actions — desktop */}
-              <div className="hidden md:flex items-center justify-end gap-5">
-                <button
-                  type="button"
-                  onClick={goToApp}
-                  className="nav-link"
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  onClick={goToApp}
-                  className="btn-pill-nav"
-                >
-                  Get started free
-                </button>
-              </div>
-
-              {/* Hamburger — mobile */}
-              <div className="flex md:hidden justify-end">
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen(true)}
-                  aria-label="Open menu"
-                  className="p-2 text-white/80 hover:text-white"
-                >
-                  <svg viewBox="0 0 20 20" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                    <path d="M3 5h14M3 10h14M3 15h14" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </header>
 
           {/* ── Hero content ─────────────────────────────────────────── */}
           <div
@@ -660,6 +740,64 @@ export function LandingPage() {
           <BentoGrid />
         </section>
 
+        {/* ── Demo Video Section ────────────────────────────────────────── */}
+        <section
+          className="relative w-full py-16 lg:py-24 px-6 sm:px-10 lg:px-16"
+          style={{ background: '#000000' }}
+        >
+          <div className="w-full max-w-[860px] mx-auto relative">
+            {/* Rounded frame with slow, light moving white border glow (no bottom blur) */}
+            <div
+              style={{
+                borderRadius: '28px',
+                padding: '2.5px',
+                position: 'relative',
+                overflow: 'hidden',
+                backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                boxShadow:
+                  '0 0 40px -8px rgba(255, 255, 255, 0.12), 0 24px 60px rgba(0, 0, 0, 0.9)',
+              }}
+            >
+              {/* Rotating soft white highlight along the border */}
+              <div
+                aria-hidden="true"
+                className="video-border-glow pointer-events-none"
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  width: '200%',
+                  aspectRatio: '1 / 1',
+                  background:
+                    'conic-gradient(from 0deg, transparent 0deg, transparent 295deg, rgba(255, 255, 255, 0.35) 325deg, rgba(255, 255, 255, 0.8) 342deg, rgba(255, 255, 255, 0.35) 356deg, transparent 360deg)',
+                  filter: 'blur(2px)',
+                }}
+              />
+
+              {/* Inner video surface */}
+              <div
+                style={{
+                  borderRadius: '25.5px',
+                  overflow: 'hidden',
+                  position: 'relative',
+                  backgroundColor: '#0a0a0c',
+                  zIndex: 1,
+                }}
+              >
+                <video
+                  src="/artifacts/Papur_demo.mp4"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  controls
+                  className="w-full h-auto block select-none"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ── Showcase Section ──────────────────────────────────────────── */}
         <section style={{ background: '#000000', overflowX: 'clip' }}>
           {SHOWCASE_ROWS.map((row, i) => (
@@ -670,7 +808,7 @@ export function LandingPage() {
         {/* ── Marquee ───────────────────────────────────────────────── */}
         {(() => {
           const S = ({ d }: { d: string }) => (
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="white" style={{ opacity: 0.55, flexShrink: 0 }}>
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="white" style={{ opacity: 0.55, flexShrink: 0 }}>
               <path d={d} />
             </svg>
           )
@@ -683,15 +821,15 @@ export function LandingPage() {
             { name: 'GitHub',    el: <S d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" /> },
             { name: 'Vercel',    el: <S d="M24 22.525H0l12-21.05 12 21.05z" /> },
             { name: 'Mistral', el: <S d="M17.143 3.429v3.428h-3.429v3.429h-3.428V6.857H6.857V3.43H3.43v13.714H0v3.428h10.286v-3.428H6.857v-3.429h3.429v3.429h3.429v-3.429h3.428v3.429h-3.428v3.428H24v-3.428h-3.43V3.429z" /> },
-            { name: 'xAI',       el: <svg width="30" height="30" viewBox="0 0 24 24" fill="white" style={{ opacity: 0.55, flexShrink: 0 }}><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.747l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg> },
+            { name: 'xAI',       el: <svg width="40" height="40" viewBox="0 0 24 24" fill="white" style={{ opacity: 0.55, flexShrink: 0 }}><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.747l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg> },
           ]
 
           const Track = () => (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '60px', paddingRight: '60px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '72px', paddingRight: '72px' }}>
               {logos.map((l) => (
-                <div key={l.name} style={{ display: 'flex', alignItems: 'center', gap: '13px', flexShrink: 0 }}>
+                <div key={l.name} style={{ display: 'flex', alignItems: 'center', gap: '15px', flexShrink: 0 }}>
                   {l.el}
-                  <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '18px', fontWeight: 600, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
+                  <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '21px', fontWeight: 600, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
                     {l.name}
                   </span>
                 </div>
@@ -718,18 +856,23 @@ export function LandingPage() {
         })()}
         {/* ── CTA Section ───────────────────────────────────────────────── */}
         <section
-          className="relative py-24 px-5 flex flex-col items-center text-center gap-12"
+          className="relative py-28 px-5 flex flex-col items-center text-center gap-12 overflow-hidden"
           style={{ background: '#000000', borderTop: '1px solid rgba(255,255,255,0.07)' }}
         >
+          {/* Ambient drifting dither field behind CTA */}
+          <div
+            aria-hidden="true"
+            className="cta-dither-field absolute inset-0 pointer-events-none select-none"
+          />
+
           {/* Final CTA */}
-          <div className="flex flex-col items-center gap-4 mt-6">
+          <div className="relative z-10 flex flex-col items-center gap-4 mt-2">
             <button
               type="button"
               onClick={goToApp}
-              className="btn-pill-nav"
-              style={{ height: '48px', padding: '0 32px', fontSize: '16px' }}
+              className="cta-dither-btn"
             >
-              Start writing for free
+              <span className="relative z-10">Start writing for free</span>
             </button>
             <p className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
               Already have an account?{' '}
