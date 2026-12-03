@@ -63,3 +63,6 @@ pnpm-debug.log*
 # ── Test coverage ──────────────────────────────────────────────
 coverage/
 .nyc_output/
+
+# ── Large media artifacts ──────────────────────────────────────
+public/artifacts/*.mp4

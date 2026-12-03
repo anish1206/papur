@@ -10,7 +10,6 @@ import { loadUserAiSettings, saveUserAiSettings } from './aiSettingsStore.js'
 
 export const config = { runtime: 'edge' }
 
-const MAX_PROMPT_CHARS = 20000
 const MAX_CONTEXT_BYTES = 102400
 const RATE_LIMIT_WINDOW_MS = 60_000
 const RATE_LIMIT_MAX_REQ = 15
@@ -28,7 +27,7 @@ const SettingsSchema = z.object({
 const RequestSchema = z.object({
   mode: z.enum(['chat', 'test-connection']).default('chat'),
   settingsDraft: SettingsSchema.optional(),
-  prompt: z.string().max(MAX_PROMPT_CHARS).optional(),
+  prompt: z.string().optional(),
   contextFiles: z.array(z.object({
     path: z.string().min(1).max(240),
     content: z.string(),
@@ -36,7 +35,7 @@ const RequestSchema = z.object({
   imagePaths: z.array(z.string().min(1).max(240)).max(1000).optional(),
   history: z.array(z.object({
     role: z.enum(['user', 'assistant']),
-    content: z.string().max(MAX_PROMPT_CHARS),
+    content: z.string(),
   })).max(20).optional(),
 })
 
