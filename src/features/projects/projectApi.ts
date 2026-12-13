@@ -72,8 +72,12 @@ export async function createProject(userId: string, name: string): Promise<Proje
     throw new Error('Project name must be between 1 and 100 characters.')
   }
 
-  const existing = await listProjects()
-  if (existing.length >= MAX_PROJECTS_PER_USER) {
+  const { count, error: countError } = await supabase
+    .from('projects')
+    .select('*', { count: 'exact', head: true })
+    .eq('owner_id', userId)
+  if (countError) throw new Error(countError.message)
+  if ((count ?? 0) >= MAX_PROJECTS_PER_USER) {
     throw new Error(`Maximum ${MAX_PROJECTS_PER_USER} projects per account reached.`)
   }
 

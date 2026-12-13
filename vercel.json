@@ -24,7 +24,7 @@
       ]
     },
     {
-      "source": "/api/texlive/(.*)",
+      "source": "/api/texlive2020/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
