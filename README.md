@@ -18,8 +18,6 @@
 
 ---
 
-## Demo
-
 <div align="center">
   <img src="public\artifacts\9.png" />
 </div>
