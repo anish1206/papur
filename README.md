@@ -21,7 +21,7 @@
 ## Demo
 
 <div align="center">
-  <video src="public/artifacts/Papur_demo.mp4" controls width="100%"></video>
+  <img src="public\artifacts\9.png" />
 </div>
 
 ---
